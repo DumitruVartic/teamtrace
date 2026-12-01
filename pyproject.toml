@@ -1,0 +1,42 @@
+[project]
+name = "ownrisk"
+version = "0.1.0"
+description = "Commit-level defect risk from code ownership, review and change history of Git repositories"
+readme = "README.md"
+authors = [
+    { name = "Dumitru Vartic", email = "104945638+DumitruVartic@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.0",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "pygments>=2.18",
+    "radon>=6.0",
+    "scikit-learn>=1.5",
+]
+
+[project.scripts]
+ownrisk = "ownrisk.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
