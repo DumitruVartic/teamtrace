@@ -20,13 +20,13 @@ FACTORS = {
     "mod_exp": ("earlier commits of the author in this module", "{:.0f}"),
     "exp": ("earlier commits of the author in the project", "{:.0f}"),
     "file_exp": ("share of the changed files the author had touched before", "{:.0%}"),
-    "nf": ("files changed", "{:.0f}"),
-    "nm": ("modules changed", "{:.0f}"),
+    "nf": ("file(s) changed", "{:.0f}"),
+    "nm": ("module(s) changed", "{:.0f}"),
     "la": ("lines added", "{:.0f}"),
     "ndev_files": ("people who had changed these files before", "{:.0f}"),
     "recent_fixes": ("bug fixes in these files during the previous 6 months", "{:.0f}"),
-    "complex_added": ("new functions with cyclomatic complexity above 10", "{:.0f}"),
-    "long_added": ("new functions longer than 60 lines", "{:.0f}"),
+    "complex_added": ("new function(s) with cyclomatic complexity above 10", "{:.0f}"),
+    "long_added": ("new function(s) longer than 60 lines", "{:.0f}"),
 }
 LOW_IS_RISKY = {"mod_top_share", "author_share", "mod_exp", "exp", "file_exp"}
 

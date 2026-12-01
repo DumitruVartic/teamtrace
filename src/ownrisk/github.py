@@ -117,8 +117,9 @@ BUG_LABEL = ("bug", "defect", "regression", "crash", "type: bug", "kind/bug")
 
 
 def load_prs(project: str) -> list[dict]:
-    path = GH_DIR / project / "prs.jsonl"
-    if not path.exists():
+    """Pull requests of a project, only once the download is complete (a partial one would mislabel commits)."""
+    path, state = GH_DIR / project / "prs.jsonl", GH_DIR / project / "state.json"
+    if not path.exists() or not state.exists() or not json.loads(state.read_text())["done"]:
         return []
     return [json.loads(line) for line in open(path)]
 

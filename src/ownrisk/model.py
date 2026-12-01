@@ -82,6 +82,10 @@ def load_dataset(with_reviews: bool = True) -> pd.DataFrame:
             df = review_features(df, path.parent.name, emails)
         parts.append(df)
     df = pd.concat(parts, ignore_index=True)
+    for c in ("gh", "pr_era", "in_pr", "approved", "main_reviewed"):
+        df[c] = df[c].fillna(False).astype(bool) if c in df else False
+    for c in ("n_reviews", "n_reviewers"):
+        df[c] = df[c].fillna(0).astype(int) if c in df else 0
     df["team_core"] = df.team_type == "core"
     df["team_dispersed"] = df.team_type == "dispersed"
     for c in sum(GROUPS.values(), []):
@@ -110,8 +114,9 @@ def load_model(name: str) -> dict | None:
 
 
 def recall_at_effort(y, score, effort, share=0.2) -> float:
-    """Share of buggy commits found when reviewing the riskiest commits up to `share` of all changed lines."""
-    order = np.argsort(-score)
+    """Share of buggy commits found when reviewing commits in order of risk per changed line,
+    until `share` of all changed lines has been read (the usual effort-aware measure)."""
+    order = np.argsort(-score / effort)
     cum = np.cumsum(effort[order]) / effort.sum()
     return float(y[order][cum <= share].sum() / max(y.sum(), 1))
 
@@ -175,7 +180,7 @@ def train_and_evaluate(min_year: int = 2012) -> dict:
     res["time_split"] = scores(y[te], m.predict_proba(matrix(df[te], base))[:, 1], effort[te])
 
     # 4. reviews: only commits from the pull-request era of projects with GitHub data
-    rv = df[df.gh.fillna(False) & df.pr_era.fillna(False)].reset_index(drop=True)
+    rv = df[df.gh & df.pr_era].reset_index(drop=True)
     if len(rv) > 1000 and rv.project.nunique() >= 5:
         yr, er = rv.buggy.values.astype(int), (rv.la + rv.ld).clip(lower=1).values
         res["review_subset"] = {

@@ -18,6 +18,7 @@ table { width: 100%; border-collapse: collapse; background: var(--card); }
 th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .num { text-align: right; }
+td.muted:first-of-type, td:nth-child(2).muted { white-space: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
