@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ c.sha[:10] }} · {{ project }}{% endblock %}
+{% block head %}<style>{{ css|safe }}</style>{% endblock %}
+{% block body %}
+<h1><code>{{ c.sha[:10] }}</code> {{ c.subject }}</h1>
+<p class="muted">{{ c.date }} · {{ c.author }} · module <code>{{ c.module }}</code> ·
+  team <span class="tag {{ c.team_type }}">{{ c.team_type }}</span></p>
+
+<section class="cards">
+  <div class="card"><b><span class="risk" style="--r: {{ c.risk }}">{{ "%.2f"|format(c.risk) }}</span></b><span>estimated chance that this commit needs a fix later</span></div>
+  <div class="card"><b>{{ "yes" if c.buggy else "no" }}</b><span>later fixed (SZZ){% if not row.labelled %}, too recent to tell{% endif %}</span></div>
+  <div class="card"><b>{{ row.mod_devs }}</b><span>people in the module in the previous 6 months</span></div>
+  <div class="card"><b>{{ row.mod_top_share|pct }}</b><span>written by the module's main contributor</span></div>
+</section>
+
+<div class="cols">
+<section>
+  <h2>What was unusual</h2>
+  {% if c.factors %}
+  <ul class="factors">
+    {% for f in c.factors %}<li>{{ f.text }}{% if f.push > 0 %} <span class="push">+{{ "%.2f"|format(f.push) }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  <p class="muted small">Compared with the other commits of {{ project }}. The number is how much the factor raises the log-odds
+    of a later fix in the logistic model. These are risk factors, not a proven cause.</p>
+  {% else %}<p>Nothing unusual for this project.</p>{% endif %}
+</section>
+<section>
+  <h2>Fixed later by</h2>
+  {% for f in c.fixed_by %}
+  <p><a href="{{ url_for('commit', project=project, sha=f.sha) }}"><code>{{ f.sha[:10] }}</code></a> {{ f.subject }}</p>
+  {% else %}<p class="muted">No fix traced back to this commit.</p>{% endfor %}
+</section>
+</div>
+
+<h2>Diff</h2>
+{% if diff %}<div class="diff">{{ diff }}</div>
+{% else %}<p class="muted">The clone of {{ project }} is not kept. Run <code>ownrisk extract {{ project }} --keep {{ project }}</code> to see diffs.</p>{% endif %}
+{% endblock %}

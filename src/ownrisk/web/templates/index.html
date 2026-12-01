@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Projects</h1>
+{% if results %}
+<section class="cards">
+  <div class="card"><b>{{ "{:,}".format(results.commits) }}</b><span>labelled commits in {{ results.projects }} projects</span></div>
+  <div class="card"><b>{{ "%.2f"|format(results.cross_project_boosting.auc) }}</b><span>AUC on unseen projects</span></div>
+  <div class="card"><b>{{ "%.2f"|format(results.time_split.auc) }}</b><span>AUC on commits from 2021 on</span></div>
+  <div class="card"><b>{{ results.cross_project_boosting.recall_20pct_effort|pct }}</b><span>of buggy commits found in the riskiest 20% of changed lines</span></div>
+</section>
+{% endif %}
+<table>
+  <tr><th>Project</th><th>Repository</th><th class="num">Source commits</th><th class="num">Bug-introducing</th><th class="num">Fixes traced</th><th>Clone</th></tr>
+  {% for p in projects %}
+  <tr>
+    <td><a href="{{ url_for('project', project=p.project) }}">{{ p.project }}</a></td>
+    <td class="muted">{{ p.repo }}</td>
+    <td class="num">{{ "{:,}".format(p.source_commits) }}</td>
+    <td class="num">{{ "{:,}".format(p.buggy) }}</td>
+    <td class="num">{{ "{:,}".format(p.fixes_traced) }}</td>
+    <td>{{ "yes" if p.has_clone else "–" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

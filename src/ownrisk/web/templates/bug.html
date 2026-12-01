@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ q }} · {{ project }}{% endblock %}
+{% block body %}
+<h1>Where did “{{ q }}” come from?</h1>
+{% for b in bugs %}
+<section class="bug">
+  <h2>Fix <a href="{{ url_for('commit', project=project, sha=b.fix) }}"><code>{{ b.fix[:10] }}</code></a> {{ b.subject }}</h2>
+  <p class="muted">The lines this fix changed were written by:</p>
+  {% for o in b.origins %}
+  <div class="origin">
+    <p><a href="{{ url_for('commit', project=project, sha=o.sha) }}"><code>{{ o.sha[:10] }}</code></a> {{ o.subject }}
+      <span class="muted">· {{ o.date }} · {{ o.author }} · {{ o.lines }} line(s) in {{ o.paths|join(", ") }}</span></p>
+    <p>module <code>{{ o.module }}</code> · team <span class="tag {{ o.team_type }}">{{ o.team_type }}</span>
+      {% if o.risk is not none %}· risk <span class="risk" style="--r: {{ o.risk }}">{{ "%.2f"|format(o.risk) }}</span>{% endif %}</p>
+    <ul class="factors">{% for f in o.factors %}<li>{{ f.text }}</li>{% else %}<li class="muted">nothing unusual for this project</li>{% endfor %}</ul>
+  </div>
+  {% endfor %}
+</section>
+{% else %}
+<p>No traced fix mentions “{{ q }}”. Try a ticket number such as <code>33902</code> or a commit sha.</p>
+{% endfor %}
+{% endblock %}

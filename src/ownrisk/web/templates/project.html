@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ project }} · ownrisk{% endblock %}
+{% block body %}
+<h1>{{ project }}</h1>
+<p class="muted">{{ meta.repo }} · package <code>{{ meta.package }}</code> · {{ "{:,}".format(meta.source_commits) }} source commits ·
+  {{ "{:,}".format(meta.buggy) }} later needed a fix · HEAD {{ meta.head[:10] }}</p>
+
+<h2>Riskiest commits of the last year</h2>
+<table>
+  <tr><th>Risk</th><th>Date</th><th>Commit</th><th>Module</th><th>Team</th><th class="num">People</th><th>Author</th></tr>
+  {% for c in recent %}
+  <tr>
+    <td><span class="risk" style="--r: {{ c.risk }}">{{ "%.2f"|format(c.risk) }}</span></td>
+    <td class="muted">{{ c.date }}</td>
+    <td><a href="{{ url_for('commit', project=project, sha=c.sha) }}">{{ c.sha[:10] }}</a> {{ c.subject[:80] }}</td>
+    <td><code>{{ c.main_module }}</code></td>
+    <td><span class="tag {{ c.team_type }}">{{ c.team_type }}</span></td>
+    <td class="num">{{ c.mod_devs }}</td>
+    <td class="muted">{{ authors.get(c.author, c.author) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<div class="cols">
+<section>
+  <h2>Modules in the last six months</h2>
+  <table>
+    <tr><th>Module</th><th class="num">Commits</th><th class="num">People</th><th>Team now</th><th>Mean risk</th></tr>
+    {% for t in teams %}
+    <tr><td><code>{{ t.main_module }}</code></td><td class="num">{{ t.commits }}</td><td class="num">{{ t.people }}</td>
+        <td><span class="tag {{ t.team }}">{{ t.team }}</span></td>
+        <td><span class="risk" style="--r: {{ t.risk }}">{{ "%.2f"|format(t.risk) }}</span></td></tr>
+    {% endfor %}
+  </table>
+</section>
+<section>
+  <h2>Orphaned modules</h2>
+  <p class="muted">The main contributor of the last two years has not committed for six months or more.</p>
+  {% if orphans %}
+  <table>
+    <tr><th>Module</th><th>Main contributor</th><th class="num">Idle</th><th>Active people who know it</th></tr>
+    {% for o in orphans %}
+    <tr><td><code>{{ o.module }}</code></td><td>{{ o.main_name }} ({{ o.main_share|pct }})</td><td class="num">{{ o.idle_days }} d</td>
+        <td>{% for c in o.candidates %}{{ c.name }} ({{ c.share|pct }}){% if not loop.last %}, {% endif %}{% else %}<span class="muted">nobody</span>{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>None.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

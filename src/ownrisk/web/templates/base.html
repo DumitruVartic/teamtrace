@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ownrisk{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header>
+    <a class="brand" href="{{ url_for('index') }}">ownrisk</a>
+    {% if project %}<span class="crumb">/ <a href="{{ url_for('project', project=project) }}">{{ project }}</a></span>
+    <form class="search" action="{{ url_for('search', project=project) }}">
+      <input name="q" placeholder="ticket number or commit sha" value="{{ q or '' }}">
+    </form>{% endif %}
+  </header>
+  <main>{% block body %}{% endblock %}</main>
+</body>
+</html>

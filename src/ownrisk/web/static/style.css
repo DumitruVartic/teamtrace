@@ -1,0 +1,37 @@
+:root {
+  --ink: #1d2433; --muted: #6b7280; --line: #e5e7eb; --bg: #fafaf8; --card: #fff;
+  --owner: #2a78d6; --core: #d49400; --dispersed: #e2622f; --new: #9ca3af;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+header { display: flex; gap: 12px; align-items: center; padding: 10px 24px; background: var(--ink); color: #fff; }
+header a { color: #fff; text-decoration: none; }
+.brand { font-weight: 700; letter-spacing: .02em; }
+.search { margin-left: auto; }
+.search input { width: 260px; padding: 5px 9px; border-radius: 6px; border: 0; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; }
+h1 { font-size: 22px; margin: 6px 0; }
+h2 { font-size: 17px; margin: 26px 0 8px; }
+a { color: #1f5fb3; }
+code { font: 13px ui-monospace, monospace; }
+table { width: 100%; border-collapse: collapse; background: var(--card); }
+th, td { text-align: left; padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.num { text-align: right; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.card b { display: block; font-size: 24px; }
+.card span { color: var(--muted); font-size: 13px; }
+.tag { padding: 1px 8px; border-radius: 10px; font-size: 12px; color: #fff; background: var(--new); }
+.tag.owner { background: var(--owner); } .tag.core { background: var(--core); } .tag.dispersed { background: var(--dispersed); }
+.risk { display: inline-block; min-width: 44px; text-align: center; padding: 1px 6px; border-radius: 6px; font-variant-numeric: tabular-nums;
+        background: color-mix(in srgb, #e2622f calc(var(--r) * 160%), #eef2f7); }
+.factors li { margin: 4px 0; }
+.push { color: #b4441a; font-size: 12px; }
+.origin { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; margin: 10px 0; }
+.diff { background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 12.5px; }
+.diff pre { margin: 0; padding: 10px 14px; }
+@media (max-width: 800px) { .cols, .cards { grid-template-columns: 1fr; } }

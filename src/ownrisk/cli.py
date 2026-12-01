@@ -1,0 +1,89 @@
+"""Command line entry point: `ownrisk <command>`."""
+
+import argparse
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="ownrisk", description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("extract", help="clone projects and build commit-level data")
+    p.add_argument("projects", nargs="*", help="project names from data/projects.csv (default: all)")
+    p.add_argument("-j", "--jobs", type=int, default=4)
+    p.add_argument("--no-complexity", action="store_true", help="skip radon metrics (much faster)")
+    p.add_argument("--keep", default="", help="comma-separated projects whose clone is kept (for the web UI)")
+
+    p = sub.add_parser("github", help="download pull requests, reviews and linked issues")
+    p.add_argument("projects", nargs="*")
+    p.add_argument("-j", "--jobs", type=int, default=2)
+
+    p = sub.add_parser("train", help="fit and evaluate the commit-level risk models")
+    p.add_argument("--min-year", type=int, default=2012)
+
+    p = sub.add_parser("explain", help="risk factors behind a fix or a commit")
+    p.add_argument("project")
+    p.add_argument("ref", help="commit sha (prefix) or ticket number such as 33902")
+
+    p = sub.add_parser("orphans", help="modules without an active main contributor")
+    p.add_argument("project")
+
+    sub.add_parser("status", help="progress of extraction and GitHub download")
+
+    p = sub.add_parser("serve", help="local web interface")
+    p.add_argument("--port", type=int, default=8050)
+
+    a = ap.parse_args(argv)
+    if a.cmd == "extract":
+        from ownrisk.pipeline import extract_all
+
+        extract_all(a.projects, a.jobs, not a.no_complexity, [x for x in a.keep.split(",") if x])
+    elif a.cmd == "github":
+        from ownrisk.github import collect_all
+
+        collect_all(a.projects, a.jobs)
+    elif a.cmd == "train":
+        from ownrisk.model import train_and_evaluate
+
+        train_and_evaluate(min_year=a.min_year)
+    elif a.cmd == "explain":
+        from ownrisk.explain import print_explanation
+
+        print_explanation(a.project, a.ref)
+    elif a.cmd == "orphans":
+        from ownrisk.explain import print_orphans
+
+        print_orphans(a.project)
+    elif a.cmd == "status":
+        status()
+    elif a.cmd == "serve":
+        from ownrisk.web.app import create_app
+
+        create_app().run(port=a.port, debug=False)
+
+
+def status():
+    import json
+
+    from ownrisk.config import OUT, load_projects
+    from ownrisk.github import GH_DIR
+
+    projects = load_projects()
+    done = [p for p in projects if (OUT / p.name / "meta.json").exists()]
+    failed = [p.name for p in projects if (OUT / p.name / "error.txt").exists() and p not in done]
+    running = [p.name for p in projects if p.clone_dir.exists() and p not in done]
+    print(f"extract: {len(done)}/{len(projects)} done, {len(failed)} failed {failed or ''}")
+    if running:
+        print(f"  cloned / in progress: {', '.join(running)}")
+    got = total = finished = 0
+    for p in projects:
+        f = GH_DIR / p.name / "state.json"
+        if f.exists():
+            st = json.loads(f.read_text())
+            got += st["count"]
+            total += st.get("total", 0)
+            finished += st["done"]
+    print(f"github: {finished}/{len(projects)} projects complete, {got:,} pull requests downloaded")
+
+
+if __name__ == "__main__":
+    main()
