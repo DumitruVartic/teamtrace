@@ -71,6 +71,29 @@ work/model/results.json             validation results
 - **Buggy commit**: at least one later fix changed lines it wrote. Commits from the last year before HEAD
   are not labelled, since their bugs may not have been found yet.
 
+## Results on the 100 projects
+
+612,393 labelled commits (2012 on, mass changes left out), 21.8% of them buggy. Gradient boosting,
+each project scored by a model that never saw it:
+
+| features                    | AUC   | precision, top 10% |
+|-----------------------------|-------|--------------------|
+| all (no reviews)            | 0.786 | 0.64               |
+| code only                   | 0.773 | 0.62               |
+| history + author            | 0.679 | 0.50               |
+| team only                   | 0.536 | 0.26               |
+| all but team                | 0.786 | 0.64               |
+| trained before 2021, tested after | 0.795 | 0.58  |
+
+Reviewing commits by risk per changed line finds about 62% of buggy commits in 20% of the changed lines.
+
+Reviews (94 projects with pull requests, 541,709 commits from their PR era) barely move the model: AUC 0.784
+without, 0.785 with. Bug rates: 22.0% outside PRs, 23.1% in PRs without a review, 21.1% in reviewed PRs.
+
+At commit level, the team features add nothing once the size and history of the change are known. Commits
+by a module's main contributor are buggy more often (24.1% vs 20.4%), most likely because they write the
+larger and harder changes.
+
 ## Limits
 
 The labels come from SZZ and inherit its noise: fixes are recognised from commit messages, and a fix can
