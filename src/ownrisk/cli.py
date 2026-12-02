@@ -17,6 +17,12 @@ def main(argv=None):
     p.add_argument("projects", nargs="*")
     p.add_argument("-j", "--jobs", type=int, default=2)
 
+    p = sub.add_parser("extras", help="tests changed, co-changes, percentiles and stated bug causes")
+    p.add_argument("projects", nargs="*")
+    p.add_argument("-j", "--jobs", type=int, default=4)
+
+    sub.add_parser("check-szz", help="compare SZZ with the causes named in fix messages")
+
     p = sub.add_parser("train", help="fit and evaluate the commit-level risk models")
     p.add_argument("--min-year", type=int, default=2012)
 
@@ -41,6 +47,16 @@ def main(argv=None):
         from ownrisk.github import collect_all
 
         collect_all(a.projects, a.jobs)
+    elif a.cmd == "extras":
+        from ownrisk.extras import enrich_all
+
+        enrich_all(a.projects, a.jobs)
+    elif a.cmd == "check-szz":
+        import json
+
+        from ownrisk.extras import check_szz
+
+        print(json.dumps(check_szz(), indent=1))
     elif a.cmd == "train":
         from ownrisk.model import train_and_evaluate
 
