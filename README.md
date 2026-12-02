@@ -38,10 +38,14 @@ uv run pytest
 uv run ownrisk extract falcon --keep falcon      # one project, keep the clone for diffs in the UI
 uv run ownrisk extract -j 6                      # all projects in data/projects.csv
 uv run ownrisk github -j 8                       # pull requests and reviews (several hours for 100 repos)
+uv run ownrisk github --issues -j 8              # issues with bug labels (for the v2 labels)
 uv run ownrisk extras -j 8                       # tests, co-changes, percentiles, stated bug causes
+uv run ownrisk relabel -j 6                      # second version of the bug labels (clones again)
+uv run ownrisk compare-labels
+uv run ownrisk train --check-labels              # models on v1 vs v2 labels, scored on stated causes
 uv run ownrisk status
 uv run ownrisk check-szz                         # SZZ against the causes named in fix messages
-uv run ownrisk train                             # writes work/model/results.json
+uv run ownrisk train                             # v2 labels by default; writes work/model/results.json
 uv run ownrisk explain django 33902              # where did the bug fixed for ticket #33902 come from
 uv run ownrisk orphans django
 uv run ownrisk serve                             # http://127.0.0.1:8050
@@ -61,6 +65,7 @@ work/out/<project>/szz.parquet       fix -> origin commit links
 work/out/<project>/orphans.json      modules without an active main contributor
 work/out/<project>/extra.parquet     tests changed, missed co-changes, per-project percentiles
 work/out/<project>/stated_causes.parquet  fixes whose message names the commit that caused the bug
+work/out/<project>/labels_v2.parquet  second version of the labels (see below)
 work/github/<project>/prs.jsonl      raw pull request pages
 work/model/results.json             validation results
 ```
@@ -77,57 +82,79 @@ work/model/results.json             validation results
 - **Percentile features**: a commit's size, history and experience values as percentiles of the project's
   earlier commits, so that "large" means large for that project.
 - **Buggy commit**: at least one later fix changed lines it wrote. Commits from the last year before HEAD
-  are not labelled, since their bugs may not have been found yet.
+  are not labelled, since their bugs may not have been found yet. There are two versions:
+  - *v1* (from `extract`): a fix is recognised from the subject line only, and every commit blamed by SZZ
+    counts;
+  - *v2* (from `relabel`, used for training): a commit is also a fix when its message thanks someone for a
+    bug report, names the commit that caused the bug, or references a GitHub issue with a bug label (directly
+    or through its pull request). Blamed commits are dropped when they came after the bug report was opened,
+    wrote less than a quarter of the blamed lines (unless no other commit wrote more), or are mass changes.
 
 ## Results on the 100 projects
 
-612,393 labelled commits (2012 on, mass changes left out), 21.8% of them buggy. Gradient boosting,
-each project scored by a model that never saw it:
+612,393 labelled commits (2012 on, mass changes left out). With the v2 labels 14.9% of them are buggy
+(21.8% with v1).
 
-| features                          | AUC   | precision, top 10% |
-|-----------------------------------|-------|--------------------|
-| all (no reviews)                  | 0.789 | 0.65               |
-| without tests, co-change, percentiles | 0.786 | 0.64           |
-| code only                         | 0.773 | 0.61               |
-| history + author                  | 0.679 | 0.51               |
-| tests + co-change only            | 0.563 | 0.36               |
-| team only                         | 0.538 | 0.26               |
-| all but team                      | 0.789 | 0.65               |
-
-Per project, the AUC goes from 0.76 (10th percentile) to 0.81 (90th), so the model transfers evenly.
-
-Trained on commits before 2021 and tested on later ones, the AUC is 0.798. That number is slightly
-optimistic, because the training labels include bugs found after 2021. Counting only fixes made before the
-cut-off (20.5% buggy instead of 23.8% in the training years), it is 0.793.
-
-Effort: reviewing commits by risk per changed line finds 62.8% of buggy commits in 20% of the changed lines.
-Simply taking the smallest commits first already finds 59.3%, so the model's real gain here is small.
-
-Raw bug rates: 27.1% when tests changed in the same commit, 18.5% when not (test changes come with larger
-feature work); 20.4% with no missed co-change, 27.0% with one, 33.7% with two or more. Both are mostly
-explained by size; added to the model they move the AUC by 0.003.
-
-Reviews (94 projects with pull requests, 541,709 commits from their PR era) do not move the model: AUC
-0.787 with and without. Bug rates: 22.0% outside PRs, 23.1% in PRs without a review, 21.1% in reviewed PRs.
-
-At commit level, the team features add nothing once the size and history of the change are known. Commits
-by a module's main contributor are buggy more often (24.1% vs 20.4%), most likely because they write the
-larger and harder changes.
-
-### How good are the SZZ labels?
+### How good are the labels?
 
 932 fixes in 60 projects name the commit that caused the bug ("Regression in 1a2b3c4", mostly Django).
-On these:
+They are few and skewed towards regressions found quickly, but they are the only labels that do not come
+from SZZ, so both label versions are checked against them:
 
-- 58% are recognised as fixes from the message (the rest say "Fixed #123 -- Made X ..." with no fix word);
-- 47% are traced by SZZ at all (a fix that only adds lines has nothing to blame);
-- when traced, the named commit is among the SZZ origins in 70% of cases, and the only origin in 51%.
+|                                                   | v1    | v2    |
+|---------------------------------------------------|-------|-------|
+| fix recognised (v2 without the "names the cause" rule) | 57%   | 67%   |
+| named cause labelled buggy                        | 60%   | 70%   |
+| share of SZZ origins that are the named cause     | 58%   | 60%   |
+| fixes traced back to at least one origin          | 443   | 763   |
 
-So roughly a third of the traced links point at the wrong commit, and many real fixes are missed. The
-model learns from these labels, which caps what any feature can add.
+The most useful single rule was Django's "Thanks X for the report", which lifted the recognised fixes in
+Django from 58% to 73%. A fix that only adds lines still has nothing to blame, so about a third of the known
+fixes are never traced.
+
+### Prediction
+
+Gradient boosting, v2 labels, each project scored by a model that never saw it:
+
+| features                              | AUC   | precision, top 10% |
+|---------------------------------------|-------|--------------------|
+| all (no reviews)                      | 0.793 | 0.51               |
+| without tests, co-change, percentiles | 0.789 | 0.49               |
+| code only                             | 0.783 | 0.48               |
+| history + author                      | 0.666 | 0.37               |
+| tests + co-change only                | 0.573 | 0.26               |
+| team only                             | 0.530 | 0.17               |
+| all but team                          | 0.793 | 0.50               |
+
+Top 10% precision of 0.51 against a base rate of 0.149 is 3.4 times better than chance (3.0 with v1).
+Per project the AUC goes from 0.77 (10th percentile) to 0.83 (90th).
+
+The AUC on the labels is optimistic. SZZ labels large commits more easily (more lines to blame), and the
+model learns that. Scored on the commits that fix messages name as the cause, which neither label version
+defines, the model reaches an AUC of only 0.605 when trained on v1 and 0.652 when trained on v2. The top 10%
+of its ranking holds 18% and 20% of those commits. That is the more honest measure of what it can do, and
+the v2 labels clearly improve it.
+
+Trained on commits before 2021 and tested on later ones: AUC 0.798, or 0.793 when the training labels only
+count fixes made before the cut-off (what a model built in 2021 would have had).
+
+Effort: reviewing commits by risk per changed line finds 59.3% of buggy commits in 20% of the changed lines.
+Taking the smallest commits first already finds 54.9%.
+
+Raw bug rates: 19.3% when tests changed in the same commit, 12.2% when not (test changes come with larger
+feature work); 14.0% with no missed co-change, 18.5% with one, 22.6% with two or more. Added to the model,
+together with the per-project percentiles, they move the AUC by 0.004.
+
+Reviews (94 projects with pull requests, 541,709 commits from their PR era) do not move the model (AUC 0.791
+with and without). Bug rates: 15.0% outside PRs, 15.3% in PRs without a review, 15.0% in reviewed PRs.
+
+At commit level, the team features add nothing once the size and history of the change are known. Commits
+by a module's main contributor are buggy more often (16.4% vs 14.0%), most likely because they write the
+larger and harder changes.
 
 ## Limits
 
-The labels come from SZZ and inherit its noise: fixes are recognised from commit messages, and a fix can
-touch lines that did not cause the bug. The explanations list risk factors that were present, compared with
+The labels come from SZZ and inherit its noise even after the v2 filters (see above). The explanations and
+the web interface show every commit SZZ blamed, not only those kept for v2, since a person checking a bug
+wants to see all candidates. The explanations list risk factors that were present, compared with
 the project's norm; they are not proof of why a bug happened. Everything is association, not cause.

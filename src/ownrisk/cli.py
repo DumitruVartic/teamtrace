@@ -16,6 +16,7 @@ def main(argv=None):
     p = sub.add_parser("github", help="download pull requests, reviews and linked issues")
     p.add_argument("projects", nargs="*")
     p.add_argument("-j", "--jobs", type=int, default=2)
+    p.add_argument("--issues", action="store_true", help="download issues with bug labels instead")
 
     p = sub.add_parser("extras", help="tests changed, co-changes, percentiles and stated bug causes")
     p.add_argument("projects", nargs="*")
@@ -23,8 +24,16 @@ def main(argv=None):
 
     sub.add_parser("check-szz", help="compare SZZ with the causes named in fix messages")
 
+    p = sub.add_parser("relabel", help="second version of the bug labels (needs `github --issues` first)")
+    p.add_argument("projects", nargs="*")
+    p.add_argument("-j", "--jobs", type=int, default=4)
+
+    sub.add_parser("compare-labels", help="both label versions against the causes named in fix messages")
+
     p = sub.add_parser("train", help="fit and evaluate the commit-level risk models")
     p.add_argument("--min-year", type=int, default=2012)
+    p.add_argument("--labels", choices=["v1", "v2"], default="v2", help="v2 needs `relabel` first")
+    p.add_argument("--check-labels", action="store_true", help="only compare models trained on v1 and v2")
 
     p = sub.add_parser("explain", help="risk factors behind a fix or a commit")
     p.add_argument("project")
@@ -46,7 +55,7 @@ def main(argv=None):
     elif a.cmd == "github":
         from ownrisk.github import collect_all
 
-        collect_all(a.projects, a.jobs)
+        collect_all(a.projects, a.jobs, a.issues)
     elif a.cmd == "extras":
         from ownrisk.extras import enrich_all
 
@@ -57,10 +66,23 @@ def main(argv=None):
         from ownrisk.extras import check_szz
 
         print(json.dumps(check_szz(), indent=1))
-    elif a.cmd == "train":
-        from ownrisk.model import train_and_evaluate
+    elif a.cmd == "relabel":
+        from ownrisk.labels import relabel_all
 
-        train_and_evaluate(min_year=a.min_year)
+        relabel_all(a.projects, a.jobs)
+    elif a.cmd == "compare-labels":
+        import json
+
+        from ownrisk.labels import compare
+
+        print(json.dumps(compare(), indent=1))
+    elif a.cmd == "train":
+        from ownrisk.model import label_check, train_and_evaluate
+
+        if a.check_labels:
+            label_check(a.min_year)
+        else:
+            train_and_evaluate(a.min_year, a.labels)
     elif a.cmd == "explain":
         from ownrisk.explain import print_explanation
 

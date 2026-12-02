@@ -76,9 +76,11 @@ LOG = {
 def read_commits(project_dir) -> pd.DataFrame:
     """A project's commit table, with the columns from `ownrisk extras` when they exist."""
     df = pd.read_parquet(project_dir / "commits.parquet")
-    extra = project_dir / "extra.parquet"
-    if extra.exists():
-        df = df.merge(pd.read_parquet(extra), on="sha", how="left")
+    for name in ("extra.parquet", "labels_v2.parquet"):
+        if (project_dir / name).exists():
+            df = df.merge(pd.read_parquet(project_dir / name), on="sha", how="left")
+    stated = project_dir / "stated_causes.parquet"
+    df["stated_origin"] = df.sha.isin(set(pd.read_parquet(stated).origin)) if stated.exists() else False
     return df
 
 
@@ -156,9 +158,10 @@ def make_model(kind: str):
     )
 
 
-def cross_project(df, cols, kind) -> np.ndarray:
+def cross_project(df, cols, kind, y=None) -> np.ndarray:
     p = np.zeros(len(df))
-    X, y, g = matrix(df, cols), df.buggy.values.astype(int), df.project.values
+    X, g = matrix(df, cols), df.project.values
+    y = df.buggy.values.astype(int) if y is None else y
     for tr, te in GroupKFold(n_splits=min(10, df.project.nunique())).split(X, y, g):
         p[te] = make_model(kind).fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
     return p
@@ -170,15 +173,59 @@ def per_project_auc(df, p) -> dict:
     return dict(zip(["p10", "p25", "median", "p75", "p90"], q.tolist(), strict=True))
 
 
-def train_and_evaluate(min_year: int = 2012) -> dict:
+def training_set(min_year: int, labels: str = "v1") -> pd.DataFrame:
     df = load_dataset()
-    df = df[df.labelled & ~df.large & (df.ts >= pd.Timestamp(f"{min_year}-01-01").timestamp())].reset_index(
-        drop=True
-    )
+    df = df[df.labelled & ~df.large & (df.ts >= pd.Timestamp(f"{min_year}-01-01").timestamp())]
+    if labels == "v2":
+        if "buggy_v2" not in df or df.buggy_v2.isna().any():
+            raise SystemExit("labels v2 are missing for some projects; run `ownrisk relabel` first")
+        df = df.assign(buggy=df.buggy_v2.fillna(False).astype(bool), first_fix_ts=df.first_fix_ts_v2)
+    return df.reset_index(drop=True)
+
+
+def label_check(min_year: int = 2012) -> dict:
+    """Trains the same model on both label versions and scores each on a target neither of them defines:
+    the commits that a later fix message names as the cause of the bug."""
+    df = training_set(min_year)
+    base = sum((GROUPS[k] for k in ("code", "history", "author", "team", "change", "relative")), [])
+    gt_projects = df.groupby("project").stated_origin.transform("any")
+    sub = df[gt_projects].index.values
+    labels = {"v1": df.buggy.values.astype(int), "v2": df.buggy_v2.fillna(False).values.astype(int)}
+    res = {
+        "commits": len(df),
+        "buggy_rate": {k: round(float(v.mean()), 3) for k, v in labels.items()},
+        "stated_origins": int(df.stated_origin.sum()),
+        "stated_projects": int(df[gt_projects].project.nunique()),
+    }
+    for name, y in labels.items():
+        p = cross_project(df, base, "boosting", y)
+        res[f"trained_on_{name}"] = {
+            "auc_v1_labels": round(roc_auc_score(labels["v1"], p), 3),
+            "auc_v2_labels": round(roc_auc_score(labels["v2"], p), 3),
+            "auc_stated_origins": round(roc_auc_score(df.stated_origin.values[sub], p[sub]), 3),
+            "stated_origins_in_top10": round(
+                float(df.stated_origin.values[sub][p[sub] >= np.quantile(p[sub], 0.9)].sum())
+                / df.stated_origin.values[sub].sum(),
+                3,
+            ),
+        }
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    (MODEL_DIR / "label_check.json").write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))
+    return res
+
+
+def train_and_evaluate(min_year: int = 2012, labels: str = "v2") -> dict:
+    df = training_set(min_year, labels)
     y, effort = df.buggy.values.astype(int), (df.la + df.ld).clip(lower=1).values
     old = sum((GROUPS[k] for k in ("code", "history", "author", "team")), [])
     base = old + GROUPS["change"] + GROUPS["relative"]
-    res = {"commits": len(df), "projects": int(df.project.nunique()), "buggy_rate": round(float(y.mean()), 3)}
+    res = {
+        "labels": labels,
+        "commits": len(df),
+        "projects": int(df.project.nunique()),
+        "buggy_rate": round(float(y.mean()), 3),
+    }
 
     # 1. cross-project validation, both models, all non-review features
     oof = {}
