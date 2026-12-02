@@ -5,6 +5,7 @@ resumes where it stopped. The join with commits happens in `review_features`.
 """
 
 import json
+import re
 import subprocess
 import time
 import urllib.error
@@ -52,9 +53,31 @@ def _token() -> str:
     return _TOKEN
 
 
-def _graphql(owner: str, name: str, cursor: str | None) -> dict:
+LABELS_QUERY = """
+query($owner:String!, $name:String!) {
+  repository(owner:$owner, name:$name) { labels(first:100) { nodes { name } } }
+}
+"""
+ISSUES_QUERY = """
+query($owner:String!, $name:String!, $cursor:String, $labels:[String!]) {
+  rateLimit { cost remaining resetAt }
+  repository(owner:$owner, name:$name) {
+    issues(first:100, after:$cursor, labels:$labels, orderBy:{field:CREATED_AT, direction:ASC}) {
+      totalCount
+      pageInfo { hasNextPage endCursor }
+      nodes { number createdAt closedAt state stateReason labels(first:10) { nodes { name } } }
+    }
+  }
+}
+"""
+# labels that mark an issue as a bug report; names differ from project to project
+BUG_LABEL_RE = re.compile(r"bug|defect|regression|crash|broken", re.I)
+NOT_BUG_LABEL_RE = re.compile(r"not.?a.?bug|invalid|wontfix|won't fix|bugfix release|feature", re.I)
+
+
+def _graphql(owner: str, name: str, cursor: str | None, query: str = QUERY, **extra) -> dict:
     body = json.dumps(
-        {"query": QUERY, "variables": {"owner": owner, "name": name, "cursor": cursor}}
+        {"query": query, "variables": {"owner": owner, "name": name, "cursor": cursor, **extra}}
     ).encode()
     msg = ""
     for attempt in range(6):
@@ -103,10 +126,54 @@ def collect(project: Project) -> None:
             return
 
 
-def collect_all(names: list[str] | None, jobs: int) -> None:
+def collect_issues(project: Project) -> None:
+    """Issues carrying a bug-like label, with the date they were opened (used to check SZZ origins)."""
+    d = GH_DIR / project.name
+    d.mkdir(parents=True, exist_ok=True)
+    pages, state = d / "bug_issues.jsonl", d / "issues_state.json"
+    owner, name = project.repo.split("/")
+    if state.exists():
+        st = json.loads(state.read_text())
+    else:
+        names = [
+            lb["name"] for lb in _graphql(owner, name, None, LABELS_QUERY)["repository"]["labels"]["nodes"]
+        ]
+        labels = [n for n in names if BUG_LABEL_RE.search(n) and not NOT_BUG_LABEL_RE.search(n)]
+        st = {"labels": labels, "cursor": None, "done": not labels, "count": 0}
+        state.write_text(json.dumps(st))
+    while not st["done"]:
+        data = _graphql(owner, name, st["cursor"], ISSUES_QUERY, labels=st["labels"])
+        issues = data["repository"]["issues"]
+        with open(pages, "a") as f:
+            for i in issues["nodes"]:
+                f.write(json.dumps(i) + "\n")
+        st["count"] += len(issues["nodes"])
+        st["cursor"] = issues["pageInfo"]["endCursor"]
+        st["done"] = not issues["pageInfo"]["hasNextPage"]
+        state.write_text(json.dumps(st))
+        if data["rateLimit"]["remaining"] < 100:
+            time.sleep(max(0, pd.Timestamp(data["rateLimit"]["resetAt"]).timestamp() - time.time()) + 30)
+    print(f"{time.strftime('%H:%M:%S')} [{project.name}] {st['count']} bug issues {st['labels']}", flush=True)
+
+
+def load_bug_issues(project: str) -> dict[int, float]:
+    """Issue number -> creation time, for a project whose issue download finished."""
+    path, state = GH_DIR / project / "bug_issues.jsonl", GH_DIR / project / "issues_state.json"
+    if not state.exists() or not json.loads(state.read_text())["done"] or not path.exists():
+        return {}
+    out = {}
+    for line in path.read_text().splitlines():
+        i = json.loads(line)
+        if i.get("stateReason") != "NOT_PLANNED":
+            out[i["number"]] = pd.Timestamp(i["createdAt"]).timestamp()
+    return out
+
+
+def collect_all(names: list[str] | None, jobs: int, issues: bool = False) -> None:
     projects = [p for p in load_projects() if not names or p.name in names]
+    task = collect_issues if issues else collect
     with ThreadPoolExecutor(jobs) as ex:
-        for p, f in [(p, ex.submit(collect, p)) for p in projects]:
+        for p, f in [(p, ex.submit(task, p)) for p in projects]:
             try:
                 f.result()
             except Exception as e:

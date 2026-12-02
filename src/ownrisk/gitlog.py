@@ -78,11 +78,12 @@ def _split_rename(path: str) -> tuple[str, str | None]:
     return new, old
 
 
-def read_log(repo) -> list[Commit]:
-    """All non-merge commits reachable from HEAD, oldest first."""
+def read_log(repo, rev: str = "HEAD") -> list[Commit]:
+    """All non-merge commits reachable from `rev`, oldest first."""
     out = git(
         repo,
         "log",
+        rev,
         "--no-merges",
         "--reverse",
         "-M",
