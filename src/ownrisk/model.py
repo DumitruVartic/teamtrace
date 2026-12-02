@@ -13,12 +13,13 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from ownrisk.config import OUT, ROOT
+from ownrisk.extras import PERCENTILE_COLS, check_szz
 from ownrisk.github import review_features
 
 MODEL_DIR = ROOT / "work" / "model"
@@ -51,6 +52,9 @@ GROUPS = {
         "team_dispersed",
     ],
     "review": ["in_pr", "n_reviewers", "approved", "main_reviewed"],
+    # from `ownrisk extras`
+    "change": ["tests_changed", "missed_cochange"],
+    "relative": [f"{c}_pct" for c in PERCENTILE_COLS],
 }
 LOG = {
     "la",
@@ -64,13 +68,24 @@ LOG = {
     "mod_devs",
     "file_age_days",
     "cc_max",
+    "tests_changed",
+    "missed_cochange",
 }
+
+
+def read_commits(project_dir) -> pd.DataFrame:
+    """A project's commit table, with the columns from `ownrisk extras` when they exist."""
+    df = pd.read_parquet(project_dir / "commits.parquet")
+    extra = project_dir / "extra.parquet"
+    if extra.exists():
+        df = df.merge(pd.read_parquet(extra), on="sha", how="left")
+    return df
 
 
 def load_dataset(with_reviews: bool = True) -> pd.DataFrame:
     parts = []
     for path in sorted(OUT.glob("*/commits.parquet")):
-        df = pd.read_parquet(path)
+        df = read_commits(path.parent)
         if df.empty:
             continue
         if with_reviews:
@@ -129,6 +144,7 @@ def scores(y, p, effort) -> dict:
         "base_rate": round(float(y.mean()), 3),
         "precision_top10": round(float(y[top].mean()), 3),
         "recall_20pct_effort": round(recall_at_effort(y, p, effort), 3),
+        "brier": round(brier_score_loss(y, p), 4),
     }
 
 
@@ -148,13 +164,20 @@ def cross_project(df, cols, kind) -> np.ndarray:
     return p
 
 
+def per_project_auc(df, p) -> dict:
+    auc = [roc_auc_score(g.buggy, p[g.index]) for _n, g in df.groupby("project") if 0 < g.buggy.mean() < 1]
+    q = np.quantile(auc, [0.1, 0.25, 0.5, 0.75, 0.9]).round(3)
+    return dict(zip(["p10", "p25", "median", "p75", "p90"], q.tolist(), strict=True))
+
+
 def train_and_evaluate(min_year: int = 2012) -> dict:
     df = load_dataset()
     df = df[df.labelled & ~df.large & (df.ts >= pd.Timestamp(f"{min_year}-01-01").timestamp())].reset_index(
         drop=True
     )
     y, effort = df.buggy.values.astype(int), (df.la + df.ld).clip(lower=1).values
-    base = sum((GROUPS[k] for k in ("code", "history", "author", "team")), [])
+    old = sum((GROUPS[k] for k in ("code", "history", "author", "team")), [])
+    base = old + GROUPS["change"] + GROUPS["relative"]
     res = {"commits": len(df), "projects": int(df.project.nunique()), "buggy_rate": round(float(y.mean()), 3)}
 
     # 1. cross-project validation, both models, all non-review features
@@ -162,22 +185,33 @@ def train_and_evaluate(min_year: int = 2012) -> dict:
     for kind in ("logistic", "boosting"):
         oof[kind] = cross_project(df, base, kind)
         res[f"cross_project_{kind}"] = scores(y, oof[kind], effort)
+    res["per_project_auc"] = per_project_auc(df, oof["boosting"])
+    # the usual effort-aware baseline: smallest commits first, no model
+    res["smallest_first_recall_20pct_effort"] = round(recall_at_effort(y, np.ones(len(y)), effort), 3)
 
-    # 2. feature groups on their own and without the team group (boosting, cross-project)
+    # 2. feature groups on their own and without some groups (boosting, cross-project)
     res["groups"] = {}
     for name, cols in [
         ("code", GROUPS["code"]),
         ("history+author", GROUPS["history"] + GROUPS["author"]),
         ("team", GROUPS["team"]),
+        ("tests+co-change", GROUPS["change"]),
+        ("without new features", old),
+        ("without percentiles", old + GROUPS["change"]),
         ("all but team", [c for c in base if c not in GROUPS["team"]]),
     ]:
         res["groups"][name] = scores(y, cross_project(df, cols, "boosting"), effort)
 
-    # 3. time-wise validation
+    # 3. time-wise validation. "known labels" only counts fixes made before the cut-off as bugs in the
+    # training data, which is what a model built on that date would have had.
     cut = pd.Timestamp("2021-01-01").timestamp()
-    tr, te = df.ts < cut, df.ts >= cut
-    m = make_model("boosting").fit(matrix(df[tr], base), y[tr])
-    res["time_split"] = scores(y[te], m.predict_proba(matrix(df[te], base))[:, 1], effort[te])
+    tr, te = (df.ts < cut).values, (df.ts >= cut).values
+    known = (df.buggy & (df.first_fix_ts < cut)).values.astype(int)
+    for name, labels in [("time_split", y), ("time_split_known_labels", known)]:
+        m = make_model("boosting").fit(matrix(df[tr], base), labels[tr])
+        res[name] = scores(y[te], m.predict_proba(matrix(df[te], base))[:, 1], effort[te])
+    res["time_split_known_labels"]["train_buggy_rate_known"] = round(float(known[tr].mean()), 3)
+    res["time_split_known_labels"]["train_buggy_rate_final"] = round(float(y[tr].mean()), 3)
 
     # 4. reviews: only commits from the pull-request era of projects with GitHub data
     rv = df[df.gh & df.pr_era].reset_index(drop=True)
@@ -202,7 +236,11 @@ def train_and_evaluate(min_year: int = 2012) -> dict:
         "author_is_main": df.groupby("author_is_main").buggy.mean().round(3).to_dict(),
         "mod_orphan": df.groupby("mod_orphan").buggy.mean().round(3).to_dict(),
         "newcomer": df.groupby("newcomer").buggy.mean().round(3).to_dict(),
+        "tests_changed": df.groupby(df.tests_changed > 0).buggy.mean().round(3).to_dict(),
+        "missed_cochange": df.groupby(df.missed_cochange.clip(upper=2)).buggy.mean().round(3).to_dict(),
     }
+
+    res["szz_check"] = check_szz()
 
     # final explainable model on everything, used for explanations and the web UI
     final = make_model("logistic").fit(matrix(df, base), y)

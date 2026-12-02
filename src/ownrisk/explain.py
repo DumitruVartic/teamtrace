@@ -10,7 +10,7 @@ import re
 import pandas as pd
 
 from ownrisk.config import OUT
-from ownrisk.model import MODEL_DIR, load_model, matrix
+from ownrisk.model import MODEL_DIR, load_model, matrix, read_commits
 
 # feature -> (how to describe a high value, unit); only factors a maintainer can act on or check
 FACTORS = {
@@ -27,6 +27,7 @@ FACTORS = {
     "recent_fixes": ("bug fixes in these files during the previous 6 months", "{:.0f}"),
     "complex_added": ("new function(s) with cyclomatic complexity above 10", "{:.0f}"),
     "long_added": ("new function(s) longer than 60 lines", "{:.0f}"),
+    "missed_cochange": ("file(s) that usually change with these ones were left out", "{:.0f}"),
 }
 LOW_IS_RISKY = {"mod_top_share", "author_share", "mod_exp", "exp", "file_exp"}
 
@@ -34,7 +35,7 @@ LOW_IS_RISKY = {"mod_top_share", "author_share", "mod_exp", "exp", "file_exp"}
 class Explainer:
     def __init__(self, project: str):
         self.project = project
-        self.df = pd.read_parquet(OUT / project / "commits.parquet")
+        self.df = read_commits(OUT / project)
         self.links = pd.read_parquet(OUT / project / "szz.parquet")
         self.authors = json.loads((OUT / project / "authors.json").read_text())
         self.orphans = json.loads((OUT / project / "orphans.json").read_text())
@@ -81,6 +82,8 @@ class Explainer:
     def factors(self, row: pd.Series) -> list[dict]:
         out = []
         for col, (label, fmt) in FACTORS.items():
+            if col not in row:
+                continue
             v = float(row[col]) if pd.notna(row[col]) else 0.0
             pct = self.percentile(col, v)
             unusual = pct <= 10 if col in LOW_IS_RISKY else pct >= 90
