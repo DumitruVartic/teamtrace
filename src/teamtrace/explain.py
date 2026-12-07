@@ -5,6 +5,7 @@ This does not prove why a bug happened. It lists the ways in which the commit wa
 """
 
 import json
+import os
 import re
 
 import pandas as pd
@@ -39,12 +40,23 @@ class Explainer:
         self.links = pd.read_parquet(OUT / project / "szz.parquet")
         self.authors = json.loads((OUT / project / "authors.json").read_text())
         self.orphans = json.loads((OUT / project / "orphans.json").read_text())
+        if os.environ.get("TEAMTRACE_PSEUDONYMS"):
+            self._use_pseudonyms()
         self.norm = self.df[~self.df.large]
         self.model = load_model("logistic")
         scores = MODEL_DIR / "oof_scores.parquet"
         self.scores = (
             pd.read_parquet(scores).query("project == @project").set_index("sha") if scores.exists() else None
         )
+
+    def _use_pseudonyms(self):
+        """P1, P2, ... in order of the first commit, for screenshots and reports that leave the team."""
+        order = self.df.drop_duplicates("author").author
+        self.authors = {a: f"P{i}" for i, a in enumerate(order, 1)}
+        for o in self.orphans:
+            o["main_name"] = self.authors.get(o["main_author"], "P?")
+            for c in o["candidates"]:
+                c["name"] = self.authors.get(c["author"], "P?")
 
     def commit(self, sha: str) -> pd.Series:
         hit = self.df[self.df.sha.str.startswith(sha)]

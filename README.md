@@ -52,6 +52,8 @@ uv run teamtrace orphans django
 uv run teamtrace serve                          # http://127.0.0.1:8050
 ```
 
+Set `TEAMTRACE_PSEUDONYMS=1` to show people as P1, P2, ... in the web interface and the explanations.
+
 Every step is resumable: finished projects are skipped, and the GitHub download continues from the last page.
 
 `data/projects.csv` lists the 100 Python projects of the thesis with their main package. A row has the
