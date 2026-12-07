@@ -1,6 +1,6 @@
 """Mapping a file path to the module (first-level subpackage) it belongs to."""
 
-from ownrisk.config import Project
+from teamtrace.config import Project
 
 TEST_PARTS = ("/tests/", "/test/", "/testing/")
 

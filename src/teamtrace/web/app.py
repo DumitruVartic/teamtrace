@@ -10,10 +10,10 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import DiffLexer
 
-from ownrisk.config import OUT, get_project
-from ownrisk.explain import Explainer
-from ownrisk.gitlog import git
-from ownrisk.model import MODEL_DIR, load_model, matrix
+from teamtrace.config import OUT, get_project
+from teamtrace.explain import Explainer
+from teamtrace.gitlog import git
+from teamtrace.model import MODEL_DIR, load_model, matrix
 
 
 @lru_cache(maxsize=8)

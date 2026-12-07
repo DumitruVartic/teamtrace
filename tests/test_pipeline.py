@@ -2,10 +2,10 @@ import subprocess
 
 import pytest
 
-from ownrisk import features, gitlog, szz
-from ownrisk.complexity import file_metrics
-from ownrisk.config import Project
-from ownrisk.modules import ModuleMap
+from teamtrace import features, gitlog, szz
+from teamtrace.complexity import file_metrics
+from teamtrace.config import Project
+from teamtrace.modules import ModuleMap
 
 
 def test_split_rename():

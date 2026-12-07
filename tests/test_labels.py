@@ -1,5 +1,5 @@
-from ownrisk.gitlog import Commit
-from ownrisk.labels import fix_reasons
+from teamtrace.gitlog import Commit
+from teamtrace.labels import fix_reasons
 
 
 def _commit(subject):

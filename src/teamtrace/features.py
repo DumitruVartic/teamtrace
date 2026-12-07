@@ -8,9 +8,9 @@ then add the commit to that state. Nothing from the future leaks into a commit's
 import math
 from collections import Counter, defaultdict, deque
 
-from ownrisk.config import CONTEXT_DAYS, CORE_SHARE, DAY, MAX_FILES, ORPHAN_IDLE_DAYS, OWNER_SHARE
-from ownrisk.gitlog import Commit, is_fix
-from ownrisk.modules import ModuleMap
+from teamtrace.config import CONTEXT_DAYS, CORE_SHARE, DAY, MAX_FILES, ORPHAN_IDLE_DAYS, OWNER_SHARE
+from teamtrace.gitlog import Commit, is_fix
+from teamtrace.modules import ModuleMap
 
 W0, W1, W2 = CONTEXT_DAYS * DAY, 2 * CONTEXT_DAYS * DAY, 4 * CONTEXT_DAYS * DAY  # 6, 12 and 24 months
 

@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(os.environ.get("OWNRISK_HOME", Path(__file__).resolve().parents[2]))
+ROOT = Path(os.environ.get("TEAMTRACE_HOME", Path(__file__).resolve().parents[2]))
 DATA = ROOT / "data"
 CLONES = ROOT / "work" / "clones"
 OUT = ROOT / "work" / "out"

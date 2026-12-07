@@ -1,10 +1,10 @@
-"""Command line entry point: `ownrisk <command>`."""
+"""Command line entry point: `teamtrace <command>`."""
 
 import argparse
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="ownrisk", description=__doc__)
+    ap = argparse.ArgumentParser(prog="teamtrace", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("extract", help="clone projects and build commit-level data")
@@ -49,52 +49,52 @@ def main(argv=None):
 
     a = ap.parse_args(argv)
     if a.cmd == "extract":
-        from ownrisk.pipeline import extract_all
+        from teamtrace.pipeline import extract_all
 
         extract_all(a.projects, a.jobs, not a.no_complexity, [x for x in a.keep.split(",") if x])
     elif a.cmd == "github":
-        from ownrisk.github import collect_all
+        from teamtrace.github import collect_all
 
         collect_all(a.projects, a.jobs, a.issues)
     elif a.cmd == "extras":
-        from ownrisk.extras import enrich_all
+        from teamtrace.extras import enrich_all
 
         enrich_all(a.projects, a.jobs)
     elif a.cmd == "check-szz":
         import json
 
-        from ownrisk.extras import check_szz
+        from teamtrace.extras import check_szz
 
         print(json.dumps(check_szz(), indent=1))
     elif a.cmd == "relabel":
-        from ownrisk.labels import relabel_all
+        from teamtrace.labels import relabel_all
 
         relabel_all(a.projects, a.jobs)
     elif a.cmd == "compare-labels":
         import json
 
-        from ownrisk.labels import compare
+        from teamtrace.labels import compare
 
         print(json.dumps(compare(), indent=1))
     elif a.cmd == "train":
-        from ownrisk.model import label_check, train_and_evaluate
+        from teamtrace.model import label_check, train_and_evaluate
 
         if a.check_labels:
             label_check(a.min_year)
         else:
             train_and_evaluate(a.min_year, a.labels)
     elif a.cmd == "explain":
-        from ownrisk.explain import print_explanation
+        from teamtrace.explain import print_explanation
 
         print_explanation(a.project, a.ref)
     elif a.cmd == "orphans":
-        from ownrisk.explain import print_orphans
+        from teamtrace.explain import print_orphans
 
         print_orphans(a.project)
     elif a.cmd == "status":
         status()
     elif a.cmd == "serve":
-        from ownrisk.web.app import create_app
+        from teamtrace.web.app import create_app
 
         create_app().run(port=a.port, debug=False)
 
@@ -102,8 +102,8 @@ def main(argv=None):
 def status():
     import json
 
-    from ownrisk.config import OUT, load_projects
-    from ownrisk.github import GH_DIR
+    from teamtrace.config import OUT, load_projects
+    from teamtrace.github import GH_DIR
 
     projects = load_projects()
     done = [p for p in projects if (OUT / p.name / "meta.json").exists()]

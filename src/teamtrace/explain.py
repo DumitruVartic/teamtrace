@@ -9,8 +9,8 @@ import re
 
 import pandas as pd
 
-from ownrisk.config import OUT
-from ownrisk.model import MODEL_DIR, load_model, matrix, read_commits
+from teamtrace.config import OUT
+from teamtrace.model import MODEL_DIR, load_model, matrix, read_commits
 
 # feature -> (how to describe a high value, unit); only factors a maintainer can act on or check
 FACTORS = {

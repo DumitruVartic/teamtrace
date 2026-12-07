@@ -5,7 +5,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 
-from ownrisk.config import Project
+from teamtrace.config import Project
 
 # `git clone` fails on repositories that use Git LFS when git-lfs is not installed;
 # LFS only holds images and data, so the smudge filter is disabled for our clones.

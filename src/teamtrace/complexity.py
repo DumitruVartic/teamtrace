@@ -9,8 +9,8 @@ import warnings
 
 from radon.complexity import cc_visit
 
-from ownrisk.gitlog import GIT_ENV, Commit
-from ownrisk.modules import ModuleMap
+from teamtrace.gitlog import GIT_ENV, Commit
+from teamtrace.modules import ModuleMap
 
 MAX_BYTES = 400_000
 LONG_FUNCTION = 60

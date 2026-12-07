@@ -21,8 +21,8 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 import numpy as np
 import pandas as pd
 
-from ownrisk.config import CLONES, OUT, Project, load_projects
-from ownrisk.gitlog import GIT_ENV, REC, SEP, git
+from teamtrace.config import CLONES, OUT, Project, load_projects
+from teamtrace.gitlog import GIT_ENV, REC, SEP, git
 
 META = CLONES.parent / "meta"
 TEST_PATH = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_tests?\.py$|(^|/)conftest\.py$")

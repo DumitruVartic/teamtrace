@@ -18,9 +18,9 @@ from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from ownrisk.config import OUT, ROOT
-from ownrisk.extras import PERCENTILE_COLS, check_szz
-from ownrisk.github import review_features
+from teamtrace.config import OUT, ROOT
+from teamtrace.extras import PERCENTILE_COLS, check_szz
+from teamtrace.github import review_features
 
 MODEL_DIR = ROOT / "work" / "model"
 
@@ -52,7 +52,7 @@ GROUPS = {
         "team_dispersed",
     ],
     "review": ["in_pr", "n_reviewers", "approved", "main_reviewed"],
-    # from `ownrisk extras`
+    # from `teamtrace extras`
     "change": ["tests_changed", "missed_cochange"],
     "relative": [f"{c}_pct" for c in PERCENTILE_COLS],
 }
@@ -74,7 +74,7 @@ LOG = {
 
 
 def read_commits(project_dir) -> pd.DataFrame:
-    """A project's commit table, with the columns from `ownrisk extras` when they exist."""
+    """A project's commit table, with the columns from `teamtrace extras` when they exist."""
     df = pd.read_parquet(project_dir / "commits.parquet")
     for name in ("extra.parquet", "labels_v2.parquet"):
         if (project_dir / name).exists():
@@ -178,7 +178,7 @@ def training_set(min_year: int, labels: str = "v1") -> pd.DataFrame:
     df = df[df.labelled & ~df.large & (df.ts >= pd.Timestamp(f"{min_year}-01-01").timestamp())]
     if labels == "v2":
         if "buggy_v2" not in df or df.buggy_v2.isna().any():
-            raise SystemExit("labels v2 are missing for some projects; run `ownrisk relabel` first")
+            raise SystemExit("labels v2 are missing for some projects; run `teamtrace relabel` first")
         df = df.assign(buggy=df.buggy_v2.fillna(False).astype(bool), first_fix_ts=df.first_fix_ts_v2)
     return df.reset_index(drop=True)
 

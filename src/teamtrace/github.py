@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from ownrisk.config import ROOT, Project, load_projects
+from teamtrace.config import ROOT, Project, load_projects
 
 GH_DIR = ROOT / "work" / "github"
 QUERY = """

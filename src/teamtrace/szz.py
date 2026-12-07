@@ -7,8 +7,8 @@ ignored (`blame -w`), and all hunks of a file are blamed in one `git blame` call
 import re
 from collections import defaultdict
 
-from ownrisk.gitlog import Commit, git, is_fix
-from ownrisk.modules import ModuleMap
+from teamtrace.gitlog import Commit, git, is_fix
+from teamtrace.modules import ModuleMap
 
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
 PORCELAIN = re.compile(r"^([0-9a-f]{40}) \d+ (\d+)")

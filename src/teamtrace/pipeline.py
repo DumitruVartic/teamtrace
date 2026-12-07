@@ -9,9 +9,9 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import pandas as pd
 
-from ownrisk import complexity, features, gitlog, szz
-from ownrisk.config import DAY, FOLLOW_UP_DAYS, OUT, Project, load_projects
-from ownrisk.modules import ModuleMap
+from teamtrace import complexity, features, gitlog, szz
+from teamtrace.config import DAY, FOLLOW_UP_DAYS, OUT, Project, load_projects
+from teamtrace.modules import ModuleMap
 
 
 def log(msg: str, project: Project | None = None):

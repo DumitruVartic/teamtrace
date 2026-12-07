@@ -21,12 +21,12 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import pandas as pd
 
-from ownrisk import gitlog, szz
-from ownrisk.config import MAX_FILES, OUT, Project, load_projects
-from ownrisk.extras import CAUSE
-from ownrisk.github import commit_to_pr, load_bug_issues, load_prs
-from ownrisk.gitlog import NOT_FIX, REC, SEP, TICKET, is_fix
-from ownrisk.modules import ModuleMap
+from teamtrace import gitlog, szz
+from teamtrace.config import MAX_FILES, OUT, Project, load_projects
+from teamtrace.extras import CAUSE
+from teamtrace.github import commit_to_pr, load_bug_issues, load_prs
+from teamtrace.gitlog import NOT_FIX, REC, SEP, TICKET, is_fix
+from teamtrace.modules import ModuleMap
 
 REPORT = re.compile(r"for (the )?(bug )?report(ing)?\b|reported by|\bbug report", re.I)
 MIN_SHARE = 0.25
