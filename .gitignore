@@ -12,3 +12,6 @@ work/
 *.parquet
 .ruff_cache/
 .pytest_cache/
+thesis/rezultate/
+thesis/rezultate_proiecte.zip
+thesis/repos/

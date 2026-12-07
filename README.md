@@ -1,11 +1,12 @@
-# ownrisk
+# teamtrace
 
 Commit-level defect risk from the history of a Git repository: who changed the code, how the work on a
 module was split, whether the change was reviewed, and what the change itself looks like.
 
 It grew out of a master's thesis on developer collaboration and architectural degradation (Technical
-University of Moldova, 2026). The thesis worked with module × half-year aggregates; this project goes down to
-single commits so that the result can be used on a concrete change or a concrete bug.
+University of Moldova, 2027). The thesis worked with module × half-year aggregates; this project goes down to
+single commits so that the result can be used on a concrete change or a concrete bug. The module-level
+scripts used in the thesis are in [`thesis/`](thesis/).
 
 What it does, per project:
 
@@ -35,20 +36,20 @@ uv run pytest
 ## Usage
 
 ```bash
-uv run ownrisk extract falcon --keep falcon      # one project, keep the clone for diffs in the UI
-uv run ownrisk extract -j 6                      # all projects in data/projects.csv
-uv run ownrisk github -j 8                       # pull requests and reviews (several hours for 100 repos)
-uv run ownrisk github --issues -j 8              # issues with bug labels (for the v2 labels)
-uv run ownrisk extras -j 8                       # tests, co-changes, percentiles, stated bug causes
-uv run ownrisk relabel -j 6                      # second version of the bug labels (clones again)
-uv run ownrisk compare-labels
-uv run ownrisk train --check-labels              # models on v1 vs v2 labels, scored on stated causes
-uv run ownrisk status
-uv run ownrisk check-szz                         # SZZ against the causes named in fix messages
-uv run ownrisk train                             # v2 labels by default; writes work/model/results.json
-uv run ownrisk explain django 33902              # where did the bug fixed for ticket #33902 come from
-uv run ownrisk orphans django
-uv run ownrisk serve                             # http://127.0.0.1:8050
+uv run teamtrace extract falcon --keep falcon   # one project, keep the clone for diffs in the UI
+uv run teamtrace extract -j 6                   # all projects in data/projects.csv
+uv run teamtrace github -j 8                    # pull requests and reviews (several hours for 100 repos)
+uv run teamtrace github --issues -j 8           # issues with bug labels (for the v2 labels)
+uv run teamtrace extras -j 8                    # tests, co-changes, percentiles, stated bug causes
+uv run teamtrace relabel -j 6                   # second version of the bug labels (clones again)
+uv run teamtrace status
+uv run teamtrace check-szz                      # SZZ against the causes named in fix messages
+uv run teamtrace compare-labels
+uv run teamtrace train --check-labels           # models on v1 vs v2 labels, scored on stated causes
+uv run teamtrace train                          # v2 labels by default; writes work/model/results.json
+uv run teamtrace explain django 33902           # where did the bug fixed for ticket #33902 come from
+uv run teamtrace orphans django
+uv run teamtrace serve                          # http://127.0.0.1:8050
 ```
 
 Every step is resumable: finished projects are skipped, and the GitHub download continues from the last page.

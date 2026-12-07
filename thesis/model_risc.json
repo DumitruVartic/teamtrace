@@ -1,0 +1,31 @@
+{
+ "descriere": "șansa ca un modul–semestru să aibă ulterior multe defecte, pe tipar de organizare",
+ "proiecte": 100,
+ "module_semestre": 15673,
+ "tipare": {
+  "responsabil clar": {
+   "sansa": 0.182,
+   "fractie_atribuibila": 0.0
+  },
+  "responsabil, dar munca se suprapune": {
+   "sansa": 0.211,
+   "fractie_atribuibila": 0.163
+  },
+  "2–3 oameni fără lider": {
+   "sansa": 0.257,
+   "fractie_atribuibila": 0.222
+  },
+  "muncă împărțită între mulți": {
+   "sansa": 0.29,
+   "fractie_atribuibila": 0.138
+  },
+  "muncă împrăștiată": {
+   "sansa": 0.226,
+   "fractie_atribuibila": 0.041
+  },
+  "suprapunere fără coordonare": {
+   "sansa": 0.336,
+   "fractie_atribuibila": 0.333
+  }
+ }
+}
