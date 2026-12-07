@@ -66,7 +66,7 @@ def pois(d, y, x, expo, extra=()):
 
 # rândurile 1–2: cele trei tipuri de echipă, comparate cu „responsabil unic” (referința, ×1,00) în același model
 ROWS = [
-    ("ref", "responsabil unic\n(comparăm cu acesta)"),
+    ("ref", "responsabil unic\n(referința)"),
     ("core", "nucleu mic\n(2–3 persoane)"),
     ("disp", "echipă dispersată"),
     ("dbl", "de 2 ori mai mulți\noameni în modul"),
@@ -135,7 +135,10 @@ json.dump(
 # ---- figura: matricea
 plt.rcParams.update({"font.family": "Liberation Serif", "font.size": 10.5, "figure.dpi": 200})
 cmap = LinearSegmentedColormap.from_list("bo", ["#2a78d6", "#f4f3ef", "#eb6834"])
-M = np.array([[np.log(res[(r, c)]["rr"]) for c, _, _ in COLS] for r, _ in ROWS])
+# doar asocierile semnificative sunt colorate; celelalte rămân neutre
+M = np.array(
+    [[np.log(res[(r, c)]["rr"]) if res[(r, c)]["p"] < 0.05 else 0.0 for c, _, _ in COLS] for r, _ in ROWS]
+)
 fig, ax = plt.subplots(figsize=(9.6, 5.2))
 ax.imshow(M, cmap=cmap, norm=TwoSlopeNorm(0, -0.7, 0.7), aspect="auto")
 for i, (r, _) in enumerate(ROWS):
@@ -145,14 +148,14 @@ for i, (r, _) in enumerate(ROWS):
         if r == "ref":
             ax.text(j, i, "×1,00", ha="center", va="center", fontsize=10, color="#6a6a66")
             continue
-        txt = f"×{e['rr']:.2f}".replace(".", ",") + ("\n(p<0,05)" if sig else "\n(nesemnif.)")
+        txt = f"×{e['rr']:.2f}".replace(".", ",") if sig else "fără diferență"
         ax.text(
             j,
             i,
             txt,
             ha="center",
             va="center",
-            fontsize=10 if sig else 9,
+            fontsize=12 if sig else 9,
             fontweight="bold" if sig else "normal",
             color="#1f1f1d" if sig else "#6a6a66",
         )
